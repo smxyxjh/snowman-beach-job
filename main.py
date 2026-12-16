@@ -1,66 +1,70 @@
-"""Snowman on His First Beach Job: The Melting Ice Cream Seller.
+"""Deliver the snowman beach-job picture to the scoring gate.
 
-An original 1024x1024 picture: a snowman in a striped vendor apron and
-paper hat proudly holds up a triple-scoop cone beside his beach ice
-cream cart, grinning bravely while drips run down his cheeks and a
-meltwater puddle spreads under him on the hot sand.
-This script validates the bundled entry.jpg and copies it to
-/output/entry.png, where the picture gate reads it.
+The artwork lives beside this file as entry.jpg. Before copying it to
+/output/entry.png we sanity-check the JPEG: start and end markers,
+file size, and the frame dimensions parsed from the SOF segment.
 """
 
 import os
 import shutil
+import struct
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def find_entry() -> str:
-    for candidate in (os.path.join(HERE, "entry.jpg"),
-                      os.path.join(os.getcwd(), "entry.jpg")):
-        if os.path.isfile(candidate):
-            return candidate
-    raise FileNotFoundError("entry.jpg not found next to main.py or in cwd")
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DEST = "/output/entry.png"
+MAX_BYTES = 1024 * 1024
+SOF_MARKERS = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+               0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
 
 
-def jpeg_dimensions(path: str) -> tuple[int, int]:
-    with open(path, "rb") as fh:
-        data = fh.read()
-    assert data[:3] == b"\xff\xd8\xff", "entry.jpg is not a JPEG"
-    # A truncated upload can keep a valid header; require the EOI
-    # marker too so the gate never sees half a picture.
-    assert data[-2:] == b"\xff\xd9", "entry.jpg is truncated (no EOI)"
-    i = 2
-    sof = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
-           0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
-    while i + 4 <= len(data):
-        if data[i] != 0xFF:
-            i += 1
+def locate_image():
+    """Return the first entry.jpg found near the script or the cwd."""
+    for folder in (ROOT, os.getcwd()):
+        path = os.path.join(folder, "entry.jpg")
+        if os.path.isfile(path):
+            return path
+    raise FileNotFoundError("entry.jpg missing beside main.py and in cwd")
+
+
+def frame_size(blob):
+    """Walk JPEG segments until the start-of-frame gives the size."""
+    if blob[:2] != b"\xff\xd8":
+        raise ValueError("missing JPEG SOI marker")
+    if blob[-2:] != b"\xff\xd9":
+        raise ValueError("missing JPEG EOI marker, file truncated")
+    pos = 2
+    while pos + 4 <= len(blob):
+        if blob[pos] != 0xFF:
+            pos += 1
             continue
-        marker = data[i + 1]
-        if marker in sof:
-            height = int.from_bytes(data[i + 5:i + 7], "big")
-            width = int.from_bytes(data[i + 7:i + 9], "big")
+        marker = blob[pos + 1]
+        if marker in SOF_MARKERS:
+            height, width = struct.unpack(">HH", blob[pos + 5:pos + 9])
             return width, height
-        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
-            i += 2
+        if marker == 0xD8 or 0xD0 <= marker <= 0xD9:
+            pos += 2
             continue
-        seg_len = int.from_bytes(data[i + 2:i + 4], "big")
-        assert seg_len >= 2, f"corrupt JPEG segment at offset {i}"
-        i += 2 + seg_len
-    raise ValueError("no JPEG SOF segment found")
+        length = struct.unpack(">H", blob[pos + 2:pos + 4])[0]
+        if length < 2:
+            raise ValueError("corrupt segment length at %d" % pos)
+        pos += 2 + length
+    raise ValueError("no start-of-frame segment in JPEG")
 
 
-def main() -> None:
-    os.makedirs("/output", exist_ok=True)
-    src = find_entry()
-    size = os.path.getsize(src)
-    assert 0 < size <= 1024 * 1024, f"entry.jpg size out of range: {size}"
-    width, height = jpeg_dimensions(src)
-    assert (width, height) == (1024, 1024), f"entry.jpg is {width}x{height}"
-    dst = "/output/entry.png"
-    shutil.copyfile(src, dst)
-    assert os.path.getsize(dst) == size, "copy size mismatch"
-    print(f"copied {src} ({size} bytes, {width}x{height} JPEG) -> {dst}")
+def main():
+    source = locate_image()
+    with open(source, "rb") as handle:
+        blob = handle.read()
+    if not 0 < len(blob) <= MAX_BYTES:
+        raise ValueError("entry.jpg size %d out of range" % len(blob))
+    width, height = frame_size(blob)
+    if (width, height) != (1024, 1024):
+        raise ValueError("expected 1024x1024, got %dx%d" % (width, height))
+    os.makedirs(os.path.dirname(DEST), exist_ok=True)
+    shutil.copyfile(source, DEST)
+    if os.path.getsize(DEST) != len(blob):
+        raise ValueError("copied file size differs from source")
+    print("delivered entry.jpg: %d bytes, %dx%d, at %s"
+          % (len(blob), width, height, DEST))
 
 
 if __name__ == "__main__":

@@ -4,10 +4,10 @@
 [![reward](https://make.fun/badge/u-gentle-badger-68-snowman-on-his-first-beach-job-the-68acad10/smxyxjh/snowman-beach-job/reward.svg)](https://make.fun/bounty/u-gentle-badger-68-snowman-on-his-first-beach-job-the-68acad10)
 [![make.fun](https://make.fun/badge/u-gentle-badger-68-snowman-on-his-first-beach-job-the-68acad10.svg)](https://make.fun/bounty/u-gentle-badger-68-snowman-on-his-first-beach-job-the-68acad10)
 
-An original AI-generated 1024x1024 picture: a snowman in a striped
-vendor apron and paper hat proudly holds up a triple-scoop cone beside
-his beach ice cream cart, grinning bravely while drips run down his
-cheeks and a meltwater puddle spreads under him on the hot sand.
+Original AI-generated artwork, 1024x1024: a snowman in a striped
+apron and paper hat works his first shift at a beach ice cream cart,
+proudly lifting a triple-scoop cone while meltwater drips down his
+cheeks and pools in the hot sand beneath him.
 
 ## Run
 
@@ -15,4 +15,5 @@ cheeks and a meltwater puddle spreads under him on the hot sand.
 python3 main.py
 ```
 
-This validates `entry.jpg` and copies it to `/output/entry.png`.
+Validates `entry.jpg` (JPEG markers, size, dimensions) and copies it
+to `/output/entry.png` for the picture gate.
